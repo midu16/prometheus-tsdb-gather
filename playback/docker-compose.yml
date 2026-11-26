@@ -20,13 +20,14 @@
 #   1. SELinux: mounts must relabel with ':Z' (private) or ':z'.
 #   2. Ownership: snapshot owned by host user -> 'user: "0"' allows state file creation.
 #
-# SNAPSHOT_DIR is overridable:
-#   MG_DIR=$(ls -dt ./must-gather.local.* | head -1)
-#   # The TSDB root is the <TS> dir DIRECTLY under prometheus-snapshot;
-#   # deeper hits (blocks, chunks) start prometheus on an empty TSDB.
-#   SNAP_PARENT=$(find "$MG_DIR" -type d -name prometheus-snapshot | sort | tail -1)
-#   SNAPSHOT_DIR=$(ls -dt "$SNAP_PARENT"/*/ | tail -1)
-#   SNAPSHOT_DIR=${SNAPSHOT_DIR%/} podman compose -f playback/docker-compose.yml up -d
+# SNAPSHOT_DIR is overridable (MUST be exported or prefix-assigned — a bare
+# `SNAPSHOT_DIR=... && podman compose` does NOT put it in the child env):
+#   SNAPSHOT_DIR=$(./resolve-snapshot-dir.sh /path/to/gather-or-snapshot)
+#   export SNAPSHOT_DIR
+#   podman compose -f playback/docker-compose.yml up -d
+#
+# Head Stats on /tsdb-status stay at 0 when the gather used include_wal=false
+# (common). Data lives in the compacted ULID blocks — query that window, not now.
 # =============================================================================
 
 services:
@@ -45,7 +46,9 @@ services:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--web.enable-admin-api"
-      - "--storage.tsdb.retention.time=0d"
+      # 0d/0s is treated as "unset" by Prometheus and falls back to 15d — which
+      # will DELETE older forensic blocks. Use a huge retention instead.
+      - "--storage.tsdb.retention.time=9999d"
     volumes:
       - ${SNAPSHOT_DIR:?set SNAPSHOT_DIR to the extracted .../prometheus-snapshot/<TS> dir}:/prometheus:Z
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:Z

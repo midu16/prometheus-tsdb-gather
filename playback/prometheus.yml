@@ -10,7 +10,7 @@
 
 global:
   # retention is handled by the container flag
-  # --storage.tsdb.retention.time=0d (keep everything)
+  # --storage.tsdb.retention.time=9999d (0d is treated as unset → 15d default)
   scrape_interval: 15s
   evaluation_interval: 15s
 
