@@ -23,12 +23,12 @@ SNAP_PARENT_TMP := $(strip $(shell test -d "$(DEMO_RUN)" && find "$(DEMO_RUN)" -
 SNAP_PARENT     := $(lastword $(SNAP_PARENT_TMP))
 SNAP_LATEST     := $(shell test -n "$(SNAP_PARENT)" && ls -td "$(SNAP_PARENT)"/*/ 2>/dev/null | head -1)
 
-# SNAPSHOT_DIR: command-line override wins; otherwise the newest <TS> dir.
-# Value may carry a trailing slash - normalized below for the :Z mount.
-# If the override is a gather root / prometheus-snapshot parent, resolve it.
+# SNAPSHOT_DIR: command-line / env value is the *input* (gather root or TS path).
+# `override` is required: without it, `make up SNAPSHOT_DIR=/gather` keeps the
+# CLI value and skips makefile resolution (GNU make CLI vars win otherwise).
 SNAPSHOT_DIR ?= $(SNAP_LATEST)
-SNAPSHOT_DIR := $(SNAPSHOT_DIR:%/=%)
-SNAPSHOT_DIR := $(shell if [[ -n "$(SNAPSHOT_DIR)" ]]; then "$(RESOLVE)" "$(SNAPSHOT_DIR)" 2>/dev/null; fi)
+override SNAPSHOT_DIR := $(SNAPSHOT_DIR:%/=%)
+override SNAPSHOT_DIR := $(shell if [[ -n "$(SNAPSHOT_DIR)" ]]; then "$(RESOLVE)" "$(SNAPSHOT_DIR)" 2>/dev/null; fi)
 export SNAPSHOT_DIR
 
 # Effective data window — auto from sibling prometheus-metadata/time-window.json
